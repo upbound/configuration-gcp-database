@@ -168,4 +168,37 @@ _items = [
     _connection_secret
 ]
 
-items = _items
+# Deletion ordering: a Database or User can't observe (and so can't finish
+# deleting) once its instance is gone, so keep the DatabaseInstance until both
+# are deleted. Created once both sides exist.
+_usageOf = {name = "DBInstance", apiVersion = "sql.gcp.m.upbound.io/v1beta1", kind = "DatabaseInstance"}
+_usageBy = [
+    {name = "DatabaseUser", apiVersion = "sql.gcp.m.upbound.io/v1beta1", kind = "User"}
+    {name = "UpboundDatabase", apiVersion = "sql.gcp.m.upbound.io/v1beta1", kind = "Database"}
+]
+# The loop variable isn't named `of` / `by` and the keys are quoted: KCL resolves
+# an unquoted dict key that matches a variable in scope to that variable's value.
+_usage_items = [
+    {
+        apiVersion = "protection.crossplane.io/v1beta1"
+        kind = "Usage"
+        metadata = _metadata("usage-{}-by-{}".format(_usageOf.name, user.name))
+        spec = {
+            replayDeletion = True
+            reason = "{} must stay until {} is deleted".format(_usageOf.name, user.name)
+            "of" = {
+                apiVersion = _usageOf.apiVersion
+                kind = _usageOf.kind
+                resourceRef = {name = _ocds[_usageOf.name].Resource.metadata.name}
+            }
+            "by" = {
+                apiVersion = user.apiVersion
+                kind = user.kind
+                resourceRef = {name = _ocds[user.name].Resource.metadata.name}
+            }
+        }
+    }
+    for user in _usageBy if _ocds and _usageOf.name in _ocds and user.name in _ocds
+]
+
+items = _items + _usage_items

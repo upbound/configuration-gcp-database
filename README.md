@@ -28,6 +28,7 @@ This configuration provisions:
 - **Database user** with configurable password via Kubernetes secret
 - **Default database** named "upbound" for application use
 - **Connection secrets** for database connectivity (using Crossplane v2 manual Secret composition)
+- **Deletion-ordering Usages** that keep the database instance until its database and user are deleted
 
 ## Testing
 
